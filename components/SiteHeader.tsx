@@ -3,13 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, LayoutDashboard, Users, HeartHandshake, ScanLine, Info, Mail, Menu, X } from "lucide-react";
+import { Home, LayoutDashboard, HeartHandshake, ScanLine, Info, Mail, Menu, X } from "lucide-react";
 import Logo from "./Logo";
 
 const NAV_LINKS = [
   { href: "/", label: "Home", icon: Home },
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/children", label: "Child Records", icon: Users },
   { href: "/donate", label: "Donation Requests", icon: HeartHandshake },
   { href: "/scan", label: "Scan & Verify", icon: ScanLine },
   { href: "/about", label: "About", icon: Info },

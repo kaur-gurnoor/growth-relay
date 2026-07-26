@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   CheckCircle2,
   Loader2,
@@ -33,7 +34,17 @@ const STEP_ORDER: ScanStep[] = ["front", "side", "analyzing", "result"];
 const DATE_FORMAT = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
 
 export default function ScanPage() {
+  return (
+    <Suspense fallback={null}>
+      <ScanPageContent />
+    </Suspense>
+  );
+}
+
+function ScanPageContent() {
   const { notify } = useToast();
+  const searchParams = useSearchParams();
+  const requestedChildId = searchParams.get("childId");
   const [children, setChildren] = useState<Child[] | null>(null);
   const [activeChildId, setActiveChildId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -54,6 +65,12 @@ export default function ScanPage() {
   useEffect(() => {
     refreshChildren();
   }, []);
+
+  useEffect(() => {
+    if (requestedChildId && children?.some((child) => child.id === requestedChildId)) {
+      setActiveChildId(requestedChildId);
+    }
+  }, [requestedChildId, children]);
 
   const activeChild = useMemo(
     () => children?.find((child) => child.id === activeChildId) ?? null,

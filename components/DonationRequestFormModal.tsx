@@ -16,20 +16,22 @@ const CLOTHING_SIZES: ClothingSize[] = ["12M", "18M", "2T", "3T", "4T", "5T", "6
 const SHOE_SIZES: ShoeSize[] = ["4C", "5C", "6C", "7C", "8C", "9C", "10C", "11C", "12C", "13C", "1Y", "2Y", "3Y", "4Y", "5Y", "6Y"];
 
 type DonationRequestFormModalProps = {
+  initialChild?: Child;
   onClose: () => void;
   onSaved: () => void;
 };
 
-export default function DonationRequestFormModal({ onClose, onSaved }: DonationRequestFormModalProps) {
+export default function DonationRequestFormModal({ initialChild, onClose, onSaved }: DonationRequestFormModalProps) {
   const { notify } = useToast();
   const firstFieldRef = useRef<HTMLInputElement>(null);
   const [savedChildren, setSavedChildren] = useState<Child[]>([]);
-  const [childName, setChildName] = useState("");
+  const [childId, setChildId] = useState<string | undefined>(initialChild?.id);
+  const [childName, setChildName] = useState(initialChild?.fullName ?? "");
   const [neededItems, setNeededItems] = useState("");
-  const [clothingSize, setClothingSize] = useState<ClothingSize | "">("");
-  const [shoeSize, setShoeSize] = useState<ShoeSize | "">("");
+  const [clothingSize, setClothingSize] = useState<ClothingSize | "">(initialChild?.clothingSize ?? "");
+  const [shoeSize, setShoeSize] = useState<ShoeSize | "">(initialChild?.shoeSize ?? "");
   const [notes, setNotes] = useState("");
-  const [photoDataUrl, setPhotoDataUrl] = useState<string | undefined>(undefined);
+  const [photoDataUrl, setPhotoDataUrl] = useState<string | undefined>(initialChild?.photoDataUrl);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -45,6 +47,7 @@ export default function DonationRequestFormModal({ onClose, onSaved }: DonationR
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onClose]);
 
   async function runEstimate(photo: string, size: ClothingSize) {
@@ -112,6 +115,7 @@ export default function DonationRequestFormModal({ onClose, onSaved }: DonationR
     const now = new Date().toISOString();
     const request: DonationRequest = {
       id: crypto.randomUUID(),
+      childId,
       childName: parsed.data.childName,
       neededItems: parsed.data.neededItems,
       clothingSize: parsed.data.clothingSize,
@@ -151,7 +155,7 @@ export default function DonationRequestFormModal({ onClose, onSaved }: DonationR
       >
         <div className="flex items-start justify-between">
           <h2 id="donation-form-title" className="font-display text-xl font-semibold text-ink">
-            New donation request
+            {initialChild ? `New request for ${initialChild.fullName}` : "New donation request"}
           </h2>
           <button onClick={onClose} aria-label="Close" className="rounded p-1 text-graphite hover:bg-ink/5">
             <X size={20} />
@@ -165,7 +169,12 @@ export default function DonationRequestFormModal({ onClose, onSaved }: DonationR
               id="childName"
               className={inputClass}
               value={childName}
-              onChange={(event) => setChildName(event.target.value)}
+              onChange={(event) => {
+                setChildName(event.target.value);
+                if (childId && event.target.value !== savedChildren.find((child) => child.id === childId)?.fullName) {
+                  setChildId(undefined);
+                }
+              }}
               placeholder="Child's first name"
               list="saved-children"
             />
@@ -182,6 +191,7 @@ export default function DonationRequestFormModal({ onClose, onSaved }: DonationR
                   type="button"
                   key={child.id}
                   onClick={() => {
+                    setChildId(child.id);
                     setChildName(child.fullName);
                     handleClothingSizeChange(child.clothingSize);
                     if (child.shoeSize) setShoeSize(child.shoeSize);

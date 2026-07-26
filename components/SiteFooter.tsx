@@ -4,8 +4,8 @@ import Logo from "./Logo";
 const FOOTER_LINKS = [
   { href: "/about", label: "About" },
   { href: "/contact", label: "Contact" },
+  { href: "/dashboard", label: "Dashboard" },
   { href: "/donate", label: "Donation Requests" },
-  { href: "/children", label: "Child Records" },
 ];
 
 export default function SiteFooter() {
