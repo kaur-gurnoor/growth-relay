@@ -13,39 +13,14 @@ export default function Icon() {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          background: "#EDE8DD",
-          borderRadius: 12,
+          background: "#2B2E3A",
+          borderRadius: 16,
         }}
       >
-        <div
-          style={{
-            display: "flex",
-            width: 6,
-            height: 40,
-            background: "#2B2E3A",
-            position: "relative",
-          }}
-        >
-          <div
-            style={{
-              position: "absolute",
-              top: 8,
-              left: 6,
-              width: 14,
-              height: 5,
-              background: "#2F5233",
-            }}
-          />
-          <div
-            style={{
-              position: "absolute",
-              top: 20,
-              left: 6,
-              width: 14,
-              height: 5,
-              background: "#E8A33D",
-            }}
-          />
+        <div style={{ display: "flex", width: 5, height: 42, background: "#EDE8DD", position: "relative" }}>
+          <div style={{ position: "absolute", top: 6, left: 5, width: 15, height: 5, background: "#E8A33D" }} />
+          <div style={{ position: "absolute", top: 18, left: 5, width: 12, height: 5, background: "#2F5233" }} />
+          <div style={{ position: "absolute", top: 30, left: 5, width: 9, height: 5, background: "#C1435C" }} />
         </div>
       </div>
     ),

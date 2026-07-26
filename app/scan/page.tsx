@@ -2,26 +2,34 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { CheckCircle2, Loader2 } from "lucide-react";
+import CameraCapture from "@/components/CameraCapture";
+import Button from "@/components/ui/Button";
+import { useToast } from "@/components/ToastProvider";
 import { loadScans, saveScan } from "@/lib/storage";
 import { RawMeasurement } from "@/lib/snapmeasure";
 
 type Step = "intro" | "front" | "side" | "analyzing" | "result" | "error";
 
+const STEP_ORDER: Step[] = ["intro", "front", "side", "analyzing", "result"];
+
 export default function ScanPage() {
   const router = useRouter();
+  const { notify } = useToast();
   const [step, setStep] = useState<Step>("intro");
   const [errorMessage, setErrorMessage] = useState("");
   const [result, setResult] = useState<RawMeasurement | null>(null);
   const [capturedAt, setCapturedAt] = useState(() => new Date().toISOString().slice(0, 10));
+  const [frontPhoto, setFrontPhoto] = useState<string | null>(null);
 
-  async function runAnalysis() {
+  async function runAnalysis(sidePhoto: string) {
     setStep("analyzing");
     try {
       const response = await fetch("/api/scan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          photos: { front: "captured-front", side: "captured-side" },
+          photos: { front: frontPhoto ?? "captured-front", side: sidePhoto },
           history: loadScans(),
         }),
       });
@@ -29,13 +37,16 @@ export default function ScanPage() {
       if (!response.ok) {
         setErrorMessage(data.message ?? "SnapMeasure could not read those photos.");
         setStep("error");
+        notify("error", "That scan didn't go through.");
         return;
       }
       setResult(data as RawMeasurement);
       setStep("result");
+      notify("success", "Measurements are in.");
     } catch {
       setErrorMessage("The connection to SnapMeasure dropped mid-scan. Check your connection and try again.");
       setStep("error");
+      notify("error", "Connection dropped during the scan.");
     }
   }
 
@@ -50,69 +61,92 @@ export default function ScanPage() {
       inseamCm: result.inseamCm,
       size: result.size,
     });
+    notify("success", "Saved to the doorframe.");
     router.push("/timeline");
   }
 
+  const currentIndex = STEP_ORDER.indexOf(step === "error" ? "side" : step);
+
   return (
     <div className="mx-auto max-w-2xl px-5 py-12">
-      <h1 className="font-display text-3xl font-semibold text-ink">Scan</h1>
+      <h1 className="font-display text-3xl font-semibold text-ink">Scan &amp; Verify</h1>
       <p className="mt-2 text-graphite">
         Two photos, held steady, in even light. SnapMeasure does the rest.
       </p>
 
+      <ol className="mt-6 flex items-center gap-2" aria-label="Scan progress">
+        {STEP_ORDER.slice(1).map((label, index) => (
+          <li key={label} className="flex-1">
+            <div
+              className={`h-1.5 rounded-full transition-colors duration-300 ${
+                index <= currentIndex - 1 ? "bg-pine" : "bg-ink/10"
+              }`}
+            />
+          </li>
+        ))}
+      </ol>
+
       {step === "intro" && (
-        <div className="mt-8 rounded-lg border border-ink/15 bg-white/40 p-6">
+        <div className="mt-8 rounded-xl2 border border-ink/15 bg-white/40 p-6">
           <p className="leading-relaxed text-ink">
-            Stand your kid against a plain wall, phone at chest height, about six feet back.
-            You will take one photo facing the camera and one from the side. No tape measure,
-            no guessing at the tag.
+            Stand your kid against a plain wall, phone or laptop camera at chest height, about six
+            feet back. You will take one photo facing the camera and one from the side. No tape
+            measure, no guessing at the tag.
           </p>
-          <button
-            onClick={() => setStep("front")}
-            className="mt-6 rounded-md bg-marigold px-5 py-3 font-body text-sm font-semibold text-ink hover:brightness-95"
-          >
+          <Button onClick={() => setStep("front")} className="mt-6">
             Begin
-          </button>
+          </Button>
         </div>
       )}
 
       {step === "front" && (
-        <CaptureStep
-          title="Facing the camera"
-          instructions="Arms relaxed at the sides, feet together, looking straight ahead."
-          onCaptured={() => setStep("side")}
-        />
+        <div className="mt-8">
+          <h2 className="font-display text-xl font-semibold text-ink">Facing the camera</h2>
+          <p className="mt-1 text-graphite">Arms relaxed at the sides, feet together, looking straight ahead.</p>
+          <div className="mt-4">
+            <CameraCapture
+              instructions="Center your kid in the frame, then capture."
+              onCapture={(dataUrl) => {
+                setFrontPhoto(dataUrl);
+                setStep("side");
+              }}
+            />
+          </div>
+        </div>
       )}
 
       {step === "side" && (
-        <CaptureStep
-          title="From the side"
-          instructions="Turn 90 degrees, same spot, same distance from the wall."
-          onCaptured={runAnalysis}
-        />
+        <div className="mt-8">
+          <h2 className="font-display text-xl font-semibold text-ink">From the side</h2>
+          <p className="mt-1 text-graphite">Turn 90 degrees, same spot, same distance from the wall.</p>
+          <div className="mt-4">
+            <CameraCapture instructions="Center your kid in the frame, then capture." onCapture={runAnalysis} />
+          </div>
+        </div>
       )}
 
       {step === "analyzing" && (
-        <div className="mt-8 rounded-lg border border-ink/15 bg-white/40 p-6">
+        <div className="mt-8 flex flex-col items-center gap-3 rounded-xl2 border border-ink/15 bg-white/40 p-10 text-center">
+          <Loader2 className="animate-spin text-pine" size={28} aria-hidden="true" />
           <p className="font-mono text-sm text-graphite">Reading the photos against SnapMeasure&apos;s model…</p>
         </div>
       )}
 
       {step === "error" && (
-        <div className="mt-8 rounded-lg border border-berry/30 bg-berry/5 p-6">
+        <div className="mt-8 rounded-xl2 border border-berry/30 bg-berry/5 p-6">
           <p className="leading-relaxed text-ink">{errorMessage}</p>
-          <button
-            onClick={() => setStep("front")}
-            className="mt-6 rounded-md border border-ink/20 px-5 py-3 font-body text-sm font-semibold text-ink hover:bg-ink/5"
-          >
+          <Button onClick={() => setStep("front")} variant="secondary" className="mt-6">
             Retake photos
-          </button>
+          </Button>
         </div>
       )}
 
       {step === "result" && result && (
-        <div className="mt-8 rounded-lg border border-pine/25 bg-pine/5 p-6">
-          <p className="font-mono text-sm text-graphite">Measurements are in</p>
+        <div className="mt-8 rounded-xl2 border border-pine/25 bg-pine/5 p-6">
+          <div className="flex items-center gap-2 font-mono text-sm text-graphite">
+            <CheckCircle2 size={16} className="text-pine" aria-hidden="true" />
+            Measurements are in
+          </div>
           <dl className="mt-4 grid grid-cols-2 gap-4 font-mono text-ink sm:grid-cols-4">
             <div>
               <dt className="text-xs text-graphite">Height</dt>
@@ -143,63 +177,23 @@ export default function ScanPage() {
             type="date"
             value={capturedAt}
             onChange={(event) => setCapturedAt(event.target.value)}
-            className="mt-1 rounded-md border border-ink/20 bg-white px-3 py-2 font-mono text-sm text-ink"
+            className="mt-1 rounded-md border border-ink/20 bg-white px-3 py-2 font-mono text-sm text-ink focus-visible:border-pine"
           />
 
-          <div className="mt-6 flex gap-3">
-            <button
-              onClick={handleSave}
-              className="rounded-md bg-marigold px-5 py-3 font-body text-sm font-semibold text-ink hover:brightness-95"
-            >
-              Save to the doorframe
-            </button>
-            <button
-              onClick={() => setStep("front")}
-              className="rounded-md border border-ink/20 px-5 py-3 font-body text-sm font-semibold text-ink hover:bg-ink/5"
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Button onClick={handleSave}>Save to the doorframe</Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setFrontPhoto(null);
+                setResult(null);
+                setStep("front");
+              }}
             >
               Scan again
-            </button>
+            </Button>
           </div>
         </div>
-      )}
-    </div>
-  );
-}
-
-function CaptureStep({
-  title,
-  instructions,
-  onCaptured,
-}: {
-  title: string;
-  instructions: string;
-  onCaptured: () => void;
-}) {
-  const [captured, setCaptured] = useState(false);
-
-  return (
-    <div className="mt-8 rounded-lg border border-ink/15 bg-white/40 p-6">
-      <h2 className="font-display text-xl font-semibold text-ink">{title}</h2>
-      <p className="mt-2 text-graphite">{instructions}</p>
-      <div className="mt-5 flex aspect-[3/4] w-full max-w-xs items-center justify-center rounded-lg border-2 border-dashed border-ink/25 bg-chalk">
-        <span className="font-mono text-xs text-graphite">
-          {captured ? "Photo captured" : "Viewfinder"}
-        </span>
-      </div>
-      {!captured ? (
-        <button
-          onClick={() => setCaptured(true)}
-          className="mt-5 rounded-md bg-ink px-5 py-3 font-body text-sm font-semibold text-chalk hover:brightness-110"
-        >
-          Capture
-        </button>
-      ) : (
-        <button
-          onClick={onCaptured}
-          className="mt-5 rounded-md bg-marigold px-5 py-3 font-body text-sm font-semibold text-ink hover:brightness-95"
-        >
-          Use this photo
-        </button>
       )}
     </div>
   );

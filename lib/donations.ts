@@ -1,8 +1,8 @@
-import { ClothingSize, DonationRequest } from "./types";
+import { ClothingSize, CommunityRequest } from "./types";
 
 export const LBS_DIVERTED_PER_ITEM = 1.2;
 
-export const DONATION_REQUESTS: DonationRequest[] = [
+export const COMMUNITY_REQUESTS: CommunityRequest[] = [
   {
     id: "req-oakwood-drive",
     size: "2T",
@@ -69,6 +69,6 @@ export const DONATION_REQUESTS: DonationRequest[] = [
   },
 ];
 
-export function findMatches(size: ClothingSize): DonationRequest[] {
-  return DONATION_REQUESTS.filter((request) => request.size === size);
+export function findMatches(size: ClothingSize): CommunityRequest[] {
+  return COMMUNITY_REQUESTS.filter((request) => request.size === size);
 }
