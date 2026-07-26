@@ -35,13 +35,6 @@ const STEPS = [
   },
 ];
 
-const STATS = [
-  { value: "128", label: "growth scans logged" },
-  { value: "340 lbs", label: "of clothing diverted from landfill" },
-  { value: "56", label: "families connected through donation matches" },
-];
-
-
 export default function HomePage() {
   return (
     <div>
@@ -104,29 +97,19 @@ export default function HomePage() {
       </section>
 
       <section className="mx-auto max-w-6xl px-5 py-16">
-        <div className="grid gap-10 lg:grid-cols-[1.1fr,0.9fr] lg:items-center">
-          <div>
-            <h2 className="font-display text-2xl font-semibold text-ink sm:text-3xl">About our mission</h2>
-            <p className="mt-4 leading-relaxed text-graphite">
-              Kids outgrow clothes faster than families can track, and faster than most closets can
-              hold. Growth Relay exists because two problems were sitting next to each other
-              unsolved: parents guessing at sizes with a tape measure or a memory of last season,
-              and usable clothing sitting in bags because nobody knew who needed it.
-            </p>
-            <p className="mt-4 leading-relaxed text-graphite">
-              Putting real measurement and donation matching in the same app means a growth spurt
-              isn&apos;t just a shopping problem anymore, it&apos;s the moment something gets handed off to
-              a family that needs it right now instead of landfill.
-            </p>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-1">
-            {STATS.map((stat) => (
-              <Card key={stat.label} className="text-center lg:text-left">
-                <p className="font-mono text-3xl font-semibold text-pine">{stat.value}</p>
-                <p className="mt-1 text-sm text-graphite">{stat.label}</p>
-              </Card>
-            ))}
-          </div>
+        <div className="max-w-3xl">
+          <h2 className="font-display text-2xl font-semibold text-ink sm:text-3xl">About our mission</h2>
+          <p className="mt-4 leading-relaxed text-graphite">
+            Kids outgrow clothes faster than families can track, and faster than most closets can
+            hold. Growth Relay exists because two problems were sitting next to each other
+            unsolved: parents guessing at sizes with a tape measure or a memory of last season,
+            and usable clothing sitting in bags because nobody knew who needed it.
+          </p>
+          <p className="mt-4 leading-relaxed text-graphite">
+            Putting real measurement and donation matching in the same app means a growth spurt
+            isn&apos;t just a shopping problem anymore, it&apos;s the moment something gets handed off to
+            a family that needs it right now instead of landfill.
+          </p>
         </div>
       </section>
 
