@@ -4,17 +4,11 @@ import { useEffect } from "react";
 import { X, ScanLine, HeartHandshake, Pencil, Image as ImageIcon, History, Activity } from "lucide-react";
 import Button from "./ui/Button";
 import Badge from "./ui/Badge";
-import { Child, DonationRequest, DonationRequestStatus, Scan } from "@/lib/types";
+import { Child, DonationRequest, Scan } from "@/lib/types";
 import { sortScansByDate } from "@/lib/growth";
+import { REQUEST_STATUS_LABEL, REQUEST_STATUS_TONE } from "@/lib/statusLabels";
 
 const DATE_FORMAT = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
-
-const STATUS_TONE: Record<DonationRequestStatus, "graphite" | "marigold" | "pine" | "berry"> = {
-  pending: "graphite",
-  matched: "marigold",
-  fulfilled: "pine",
-  cancelled: "berry",
-};
 
 type ChildDetailPanelProps = {
   child: Child;
@@ -52,7 +46,10 @@ export default function ChildDetailPanel({
     ...orderedScans.map((scan) => ({ id: `scan-${scan.id}`, label: `Scanned at ${scan.heightCm} cm, size ${scan.size}`, timestamp: scan.capturedAt })),
     ...orderedRequests.map((request) => ({
       id: `request-${request.id}`,
-      label: `Donation request ${request.status === "pending" ? "submitted" : request.status}`,
+      label:
+        request.status === "pending"
+          ? "Donation request submitted"
+          : `Donation request ${REQUEST_STATUS_LABEL[request.status].toLowerCase()}`,
       timestamp: request.updatedAt,
     })),
   ].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
@@ -214,7 +211,7 @@ export default function ChildDetailPanel({
                 <li key={request.id} className="rounded-lg border border-ink/10 bg-white/60 p-2.5 text-sm">
                   <div className="flex items-center justify-between">
                     <span className="text-ink">{request.neededItems}</span>
-                    <Badge tone={STATUS_TONE[request.status]}>{request.status}</Badge>
+                    <Badge tone={REQUEST_STATUS_TONE[request.status]}>{REQUEST_STATUS_LABEL[request.status]}</Badge>
                   </div>
                   <p className="mt-1 font-mono text-xs text-graphite">{DATE_FORMAT.format(new Date(request.createdAt))}</p>
                 </li>

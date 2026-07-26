@@ -5,11 +5,12 @@ import { X, Upload, ShieldAlert, ShieldCheck } from "lucide-react";
 import Button from "./ui/Button";
 import FormField from "./ui/FormField";
 import { inputClass } from "./ui/inputStyles";
+import DeliveryInfoFields, { DeliveryInfoDraft, EMPTY_DELIVERY_DRAFT } from "./DeliveryInfoFields";
 import { useToast } from "./ToastProvider";
 import { getAllChildren, putDonationRequest } from "@/lib/db";
 import { checkImageFile, checkImageDimensions, compressImageToDataUrl } from "@/lib/image";
 import { estimateSizeFromPhoto } from "@/lib/sizeEstimate";
-import { donationRequestSchema, sanitizeText } from "@/lib/validation";
+import { deliveryInfoSchema, donationRequestSchema, sanitizeText } from "@/lib/validation";
 import { Child, ClothingSize, DonationRequest, ShoeSize, SizeEstimate } from "@/lib/types";
 
 const CLOTHING_SIZES: ClothingSize[] = ["12M", "18M", "2T", "3T", "4T", "5T", "6", "7", "8", "10", "12", "14"];
@@ -18,7 +19,7 @@ const SHOE_SIZES: ShoeSize[] = ["4C", "5C", "6C", "7C", "8C", "9C", "10C", "11C"
 type DonationRequestFormModalProps = {
   initialChild?: Child;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (request: DonationRequest) => void;
 };
 
 export default function DonationRequestFormModal({ initialChild, onClose, onSaved }: DonationRequestFormModalProps) {
@@ -33,7 +34,9 @@ export default function DonationRequestFormModal({ initialChild, onClose, onSave
   const [notes, setNotes] = useState("");
   const [photoDataUrl, setPhotoDataUrl] = useState<string | undefined>(initialChild?.photoDataUrl);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const [deliveryDraft, setDeliveryDraft] = useState<DeliveryInfoDraft>(EMPTY_DELIVERY_DRAFT);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [deliveryErrors, setDeliveryErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [estimating, setEstimating] = useState(false);
   const [sizeEstimate, setSizeEstimate] = useState<SizeEstimate | null>(null);
@@ -100,16 +103,36 @@ export default function DonationRequestFormModal({ initialChild, onClose, onSave
       notes: notes ? sanitizeText(notes) : undefined,
     });
 
-    if (!parsed.success) {
+    const deliveryParsed = deliveryInfoSchema.safeParse({
+      recipientName: sanitizeText(deliveryDraft.recipientName),
+      addressLine1: sanitizeText(deliveryDraft.addressLine1),
+      addressLine2: deliveryDraft.addressLine2 ? sanitizeText(deliveryDraft.addressLine2) : undefined,
+      city: sanitizeText(deliveryDraft.city),
+      provinceState: sanitizeText(deliveryDraft.provinceState),
+      postalCode: sanitizeText(deliveryDraft.postalCode),
+      deliveryMethod: deliveryDraft.deliveryMethod || undefined,
+      contactMethod: deliveryDraft.contactMethod || undefined,
+      contactEmail: deliveryDraft.contactEmail ? sanitizeText(deliveryDraft.contactEmail) : undefined,
+      contactPhone: deliveryDraft.contactPhone ? sanitizeText(deliveryDraft.contactPhone) : undefined,
+    });
+
+    if (!parsed.success || !deliveryParsed.success) {
       const fieldErrors: Record<string, string> = {};
-      for (const issue of parsed.error.issues) {
+      for (const issue of parsed.error?.issues ?? []) {
         fieldErrors[String(issue.path[0])] = issue.message;
       }
       setErrors(fieldErrors);
+
+      const deliveryFieldErrors: Record<string, string> = {};
+      for (const issue of deliveryParsed.error?.issues ?? []) {
+        deliveryFieldErrors[String(issue.path[0])] = issue.message;
+      }
+      setDeliveryErrors(deliveryFieldErrors);
       return;
     }
 
     setErrors({});
+    setDeliveryErrors({});
     setSubmitting(true);
     submitLock.current = true;
     const now = new Date().toISOString();
@@ -124,6 +147,13 @@ export default function DonationRequestFormModal({ initialChild, onClose, onSave
       photoDataUrl,
       status: "pending",
       sizeEstimate: sizeEstimate ?? undefined,
+      deliveryInfo: {
+        ...deliveryParsed.data,
+        addressLine2: deliveryParsed.data.addressLine2 || undefined,
+        contactEmail: deliveryParsed.data.contactEmail || undefined,
+        contactPhone: deliveryParsed.data.contactPhone || undefined,
+        updatedAt: now,
+      },
       createdAt: now,
       updatedAt: now,
     };
@@ -131,7 +161,7 @@ export default function DonationRequestFormModal({ initialChild, onClose, onSave
     try {
       await putDonationRequest(request);
       notify("success", "Request submitted.");
-      onSaved();
+      onSaved(request);
     } catch {
       notify("error", "That request didn't go through. Try again.");
       submitLock.current = false;
@@ -263,6 +293,8 @@ export default function DonationRequestFormModal({ initialChild, onClose, onSave
               </label>
             </div>
           </FormField>
+
+          <DeliveryInfoFields value={deliveryDraft} onChange={setDeliveryDraft} errors={deliveryErrors} />
 
           {estimating && <p className="font-mono text-xs text-graphite">Checking the photo against the size you entered…</p>}
 

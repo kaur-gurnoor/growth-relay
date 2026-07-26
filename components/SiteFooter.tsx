@@ -5,7 +5,7 @@ const FOOTER_LINKS = [
   { href: "/about", label: "About" },
   { href: "/contact", label: "Contact" },
   { href: "/dashboard", label: "Dashboard" },
-  { href: "/donate", label: "Donation Requests" },
+  { href: "/donate", label: "Donations" },
 ];
 
 export default function SiteFooter() {

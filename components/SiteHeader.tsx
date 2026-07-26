@@ -9,7 +9,7 @@ import Logo from "./Logo";
 const NAV_LINKS = [
   { href: "/", label: "Home", icon: Home },
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/donate", label: "Donation Requests", icon: HeartHandshake },
+  { href: "/donate", label: "Donations", icon: HeartHandshake },
   { href: "/scan", label: "Scan & Verify", icon: ScanLine },
   { href: "/about", label: "About", icon: Info },
   { href: "/contact", label: "Contact", icon: Mail },

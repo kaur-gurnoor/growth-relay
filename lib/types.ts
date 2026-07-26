@@ -44,15 +44,6 @@ export type OutgrowPrediction = {
   growthRateCmPerMonth: number | null;
 };
 
-export type CommunityRequest = {
-  id: string;
-  size: ClothingSize;
-  requester: string;
-  kind: "family" | "drive";
-  location: string;
-  note: string;
-};
-
 export type Gender = "girl" | "boy" | "not specified";
 
 export type Child = {
@@ -69,12 +60,35 @@ export type Child = {
   updatedAt: string;
 };
 
-export type DonationRequestStatus = "pending" | "matched" | "fulfilled" | "cancelled";
+export type DonationRequestStatus =
+  | "pending"
+  | "awaiting_approval"
+  | "accepted"
+  | "in_transit"
+  | "completed"
+  | "cancelled";
 
 export type SizeEstimate = {
   estimatedSize: ClothingSize;
   confidence: number;
   mismatchWithEntered: boolean;
+};
+
+export type DeliveryMethod = "shipping" | "local_dropoff" | "pickup";
+export type ContactMethod = "email" | "phone" | "in_app_message";
+
+export type DeliveryInfo = {
+  recipientName: string;
+  addressLine1: string;
+  addressLine2?: string;
+  city: string;
+  provinceState: string;
+  postalCode: string;
+  deliveryMethod: DeliveryMethod;
+  contactMethod: ContactMethod;
+  contactEmail?: string;
+  contactPhone?: string;
+  updatedAt: string;
 };
 
 export type DonationRequest = {
@@ -88,6 +102,58 @@ export type DonationRequest = {
   photoDataUrl?: string;
   status: DonationRequestStatus;
   sizeEstimate?: SizeEstimate;
+  deliveryInfo?: DeliveryInfo;
   createdAt: string;
   updatedAt: string;
+};
+
+export type DonorOfferStatus = "available" | "reserved" | "accepted" | "in_transit" | "completed" | "withdrawn";
+
+export type DonorOffer = {
+  id: string;
+  donorName: string;
+  donorEmail?: string;
+  donorPhone?: string;
+  itemDescription: string;
+  clothingSize?: ClothingSize;
+  shoeSize?: ShoeSize;
+  ageMin?: number;
+  ageMax?: number;
+  location?: string;
+  photoDataUrl?: string;
+  notes?: string;
+  status: DonorOfferStatus;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type MatchStatus = "awaiting_approval" | "accepted" | "declined" | "in_transit" | "completed";
+
+export type FulfillmentDetails = {
+  trackingInfo?: string;
+  shippingInstructions?: string;
+  dropoffLocation?: string;
+  dropoffAvailableTimes?: string;
+  dropoffContactPerson?: string;
+  dropoffInstructions?: string;
+  pickupLocation?: string;
+  pickupSchedule?: string;
+  pickupContactDetails?: string;
+  estimatedArrivalDate?: string;
+  updatedAt: string;
+};
+
+export type DonationMatch = {
+  id: string;
+  donationRequestId: string;
+  donorOfferId: string;
+  matchScore: number;
+  matchReasons: string[];
+  status: MatchStatus;
+  donorNotes?: string;
+  createdAt: string;
+  updatedAt: string;
+  acceptedAt?: string;
+  completedAt?: string;
+  fulfillment?: FulfillmentDetails;
 };

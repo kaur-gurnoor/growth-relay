@@ -1,10 +1,12 @@
-import { Child, DonationRequest, Scan } from "./types";
+import { Child, DonationRequest, DonationMatch, DonorOffer, Scan } from "./types";
 
 const DB_NAME = "growth-relay";
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const CHILDREN_STORE = "children";
 const REQUESTS_STORE = "donationRequests";
 const SCANS_STORE = "scans";
+const OFFERS_STORE = "donorOffers";
+const MATCHES_STORE = "donationMatches";
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -25,6 +27,14 @@ function openDatabase(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains(SCANS_STORE)) {
         const scanStore = db.createObjectStore(SCANS_STORE, { keyPath: "id" });
         scanStore.createIndex("childId", "childId", { unique: false });
+      }
+      if (!db.objectStoreNames.contains(OFFERS_STORE)) {
+        db.createObjectStore(OFFERS_STORE, { keyPath: "id" });
+      }
+      if (!db.objectStoreNames.contains(MATCHES_STORE)) {
+        const matchStore = db.createObjectStore(MATCHES_STORE, { keyPath: "id" });
+        matchStore.createIndex("donationRequestId", "donationRequestId", { unique: false });
+        matchStore.createIndex("donorOfferId", "donorOfferId", { unique: false });
       }
     };
 
@@ -103,4 +113,40 @@ export function putScan(scan: Scan): Promise<Scan> {
 
 export function deleteScan(id: string): Promise<void> {
   return remove(SCANS_STORE, id);
+}
+
+export function getAllDonorOffers(): Promise<DonorOffer[]> {
+  return getAll<DonorOffer>(OFFERS_STORE);
+}
+
+export function putDonorOffer(offer: DonorOffer): Promise<DonorOffer> {
+  return put(OFFERS_STORE, offer);
+}
+
+export function deleteDonorOffer(id: string): Promise<void> {
+  return remove(OFFERS_STORE, id);
+}
+
+export function getAllDonationMatches(): Promise<DonationMatch[]> {
+  return getAll<DonationMatch>(MATCHES_STORE);
+}
+
+export function getMatchesForRequest(donationRequestId: string): Promise<DonationMatch[]> {
+  return runTransaction<DonationMatch[]>(MATCHES_STORE, "readonly", (store) =>
+    store.index("donationRequestId").getAll(donationRequestId)
+  );
+}
+
+export function getMatchesForOffer(donorOfferId: string): Promise<DonationMatch[]> {
+  return runTransaction<DonationMatch[]>(MATCHES_STORE, "readonly", (store) =>
+    store.index("donorOfferId").getAll(donorOfferId)
+  );
+}
+
+export function putDonationMatch(match: DonationMatch): Promise<DonationMatch> {
+  return put(MATCHES_STORE, match);
+}
+
+export function deleteDonationMatch(id: string): Promise<void> {
+  return remove(MATCHES_STORE, id);
 }

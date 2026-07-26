@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { ScanLine, ShieldCheck, HeartHandshake, Users2, Ruler, Recycle } from "lucide-react";
+import { ScanLine, ShieldCheck, HeartHandshake, Ruler, Recycle } from "lucide-react";
 import Doorframe from "@/components/Doorframe";
+import DonationWorkflowPreview from "@/components/DonationWorkflowPreview";
 import Card from "@/components/ui/Card";
 
 const SAMPLE_TICKS = [
@@ -40,22 +41,6 @@ const STATS = [
   { value: "56", label: "families connected through donation matches" },
 ];
 
-const TESTIMONIALS = [
-  {
-    quote: "I stopped buying the wrong size online. The doorframe just tells me what's next.",
-    name: "Priya, parent of two",
-  },
-  {
-    quote: "We run a school clothing closet and Growth Relay tells us exactly what size is coming in, not just what's donated.",
-    name: "Marcus, family resource coordinator",
-  },
-  {
-    quote: "My kid grew out of his winter coat in six weeks. Someone else's kid is wearing it now instead of it sitting in a bag.",
-    name: "Dana, parent of one",
-  },
-];
-
-const COMMUNITY_BADGES = ["Community clothing swaps", "School family resource centers", "Local shelters and donation drives"];
 
 export default function HomePage() {
   return (
@@ -145,31 +130,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="border-y border-ink/10 bg-paper/60">
-        <div className="mx-auto max-w-6xl px-5 py-16">
-          <h2 className="font-display text-2xl font-semibold text-ink sm:text-3xl">What families are saying</h2>
-          <div className="mt-8 grid gap-5 sm:grid-cols-3">
-            {TESTIMONIALS.map((testimonial) => (
-              <Card key={testimonial.name}>
-                <p className="text-sm leading-relaxed text-ink">&ldquo;{testimonial.quote}&rdquo;</p>
-                <p className="mt-4 font-mono text-xs text-graphite">{testimonial.name}</p>
-              </Card>
-            ))}
-          </div>
-
-          <div className="mt-10 flex flex-wrap items-center gap-3">
-            <span className="flex items-center gap-2 text-sm font-medium text-graphite">
-              <Users2 size={16} aria-hidden="true" />
-              Used alongside
-            </span>
-            {COMMUNITY_BADGES.map((badge) => (
-              <span key={badge} className="rounded-full border border-ink/15 bg-white px-3 py-1.5 text-xs text-ink">
-                {badge}
-              </span>
-            ))}
-          </div>
-        </div>
-      </section>
+      <DonationWorkflowPreview />
 
       <section className="mx-auto max-w-6xl px-5 py-16">
         <Card className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
