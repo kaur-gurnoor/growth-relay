@@ -106,10 +106,11 @@ export default function ScanPage() {
           <div className="mt-4">
             <CameraCapture
               instructions="Center your kid in the frame, then capture."
-              onCapture={(dataUrl) => {
+              onConfirm={(dataUrl) => {
                 setFrontPhoto(dataUrl);
                 setStep("side");
               }}
+              onCancel={() => setStep("intro")}
             />
           </div>
         </div>
@@ -120,7 +121,11 @@ export default function ScanPage() {
           <h2 className="font-display text-xl font-semibold text-ink">From the side</h2>
           <p className="mt-1 text-graphite">Turn 90 degrees, same spot, same distance from the wall.</p>
           <div className="mt-4">
-            <CameraCapture instructions="Center your kid in the frame, then capture." onCapture={runAnalysis} />
+            <CameraCapture
+              instructions="Center your kid in the frame, then capture."
+              onConfirm={runAnalysis}
+              onCancel={() => setStep("front")}
+            />
           </div>
         </div>
       )}
