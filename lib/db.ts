@@ -1,9 +1,10 @@
-import { Child, DonationRequest } from "./types";
+import { Child, DonationRequest, Scan } from "./types";
 
 const DB_NAME = "growth-relay";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const CHILDREN_STORE = "children";
 const REQUESTS_STORE = "donationRequests";
+const SCANS_STORE = "scans";
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -20,6 +21,10 @@ function openDatabase(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains(REQUESTS_STORE)) {
         db.createObjectStore(REQUESTS_STORE, { keyPath: "id" });
+      }
+      if (!db.objectStoreNames.contains(SCANS_STORE)) {
+        const scanStore = db.createObjectStore(SCANS_STORE, { keyPath: "id" });
+        scanStore.createIndex("childId", "childId", { unique: false });
       }
     };
 
@@ -80,4 +85,22 @@ export function putDonationRequest(request: DonationRequest): Promise<DonationRe
 
 export function deleteDonationRequest(id: string): Promise<void> {
   return remove(REQUESTS_STORE, id);
+}
+
+export function getAllScans(): Promise<Scan[]> {
+  return getAll<Scan>(SCANS_STORE);
+}
+
+export function getScansForChild(childId: string): Promise<Scan[]> {
+  return runTransaction<Scan[]>(SCANS_STORE, "readonly", (store) =>
+    store.index("childId").getAll(childId)
+  );
+}
+
+export function putScan(scan: Scan): Promise<Scan> {
+  return put(SCANS_STORE, scan);
+}
+
+export function deleteScan(id: string): Promise<void> {
+  return remove(SCANS_STORE, id);
 }

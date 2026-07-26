@@ -19,12 +19,17 @@ export type ShoeSize =
 
 export type Scan = {
   id: string;
+  childId: string;
   capturedAt: string;
   heightCm: number;
   chestCm: number;
   waistCm: number;
   inseamCm: number;
   size: ClothingSize;
+  estimatedShoeSize?: ShoeSize;
+  confidence?: number;
+  photoDataUrl?: string;
+  notes?: string;
 };
 
 export type OutgrowPrediction = {
@@ -41,13 +46,6 @@ export type CommunityRequest = {
   kind: "family" | "drive";
   location: string;
   note: string;
-};
-
-export type DonationMatch = {
-  requestId: string;
-  scanId: string;
-  size: ClothingSize;
-  matchedAt: string;
 };
 
 export type Gender = "girl" | "boy" | "not specified";

@@ -5,8 +5,7 @@ import Link from "next/link";
 import { Users, HeartHandshake, PackageCheck, Bell, Plus, ScanLine, Activity, Loader2 } from "lucide-react";
 import StatCard from "@/components/ui/StatCard";
 import Card from "@/components/ui/Card";
-import { getAllChildren, getAllDonationRequests } from "@/lib/db";
-import { loadScans } from "@/lib/storage";
+import { getAllChildren, getAllDonationRequests, getAllScans } from "@/lib/db";
 import { Child, DonationRequest, Scan } from "@/lib/types";
 
 type ActivityItem = {
@@ -23,7 +22,7 @@ export default function DashboardPage() {
   useEffect(() => {
     getAllChildren().then(setChildren);
     getAllDonationRequests().then(setRequests);
-    setScans(loadScans());
+    getAllScans().then(setScans);
   }, []);
 
   const activity = useMemo<ActivityItem[]>(() => {
@@ -34,9 +33,10 @@ export default function DashboardPage() {
     (requests ?? []).forEach((request) =>
       items.push({ id: `request-${request.id}`, label: `Donation request submitted for ${request.childName}`, timestamp: request.createdAt })
     );
-    scans.forEach((scan) =>
-      items.push({ id: `scan-${scan.id}`, label: `New scan logged at ${scan.heightCm} cm`, timestamp: scan.capturedAt })
-    );
+    scans.forEach((scan) => {
+      const childName = (children ?? []).find((child) => child.id === scan.childId)?.fullName ?? "A child";
+      items.push({ id: `scan-${scan.id}`, label: `${childName} was scanned at ${scan.heightCm} cm`, timestamp: scan.capturedAt });
+    });
     return items.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()).slice(0, 6);
   }, [children, requests, scans]);
 

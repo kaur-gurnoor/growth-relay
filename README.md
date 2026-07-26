@@ -14,9 +14,13 @@ need that exact size right now, with an automated photo-based size check along t
 Home, Dashboard, Child Records, Donation Requests, Scan & Verify, About, and Contact are all
 reachable from the main navigation.
 
-The **Scan & Verify** flow captures two photos through the browser's real camera (with a file
-upload fallback if camera access is denied or unavailable), sends them to SnapMeasure, and saves
-the result to the growth timeline.
+**Scan & Verify** is a single unified workspace: pick an existing child from a searchable list or
+add a new one inline without leaving the page, see their current sizes and last scan date, then
+capture two photos through the browser's real camera (front and back cameras both supported, with
+a file upload fallback if camera access is denied or unavailable). SnapMeasure returns the
+measurements, a mock computer-vision check cross-references the photo against the size on file,
+and the scan saves straight to that child's profile, with the full scan history, thumbnails
+included, visible on the same page.
 
 **Child records** support adding, editing, deleting, searching by name, and filtering by age, with
 a full name, age, optional gender, clothing size, shoe size, date added, notes, and an optional
@@ -39,9 +43,9 @@ form validation, and Lucide for icons.
 
 ## Data storage
 
-There's no external database or hosting for this project. Children, donation requests, and their
-photos are stored in the browser's IndexedDB, and growth scans and donation matches use
-`localStorage`, all client-side, all local to the device using the app. That keeps the app
+There's no external database or hosting for this project. Children, donation requests, and every
+growth scan (with its photo) are stored in the browser's IndexedDB, all client-side, all local to
+the device using the app. That keeps the app
 deployable on Vercel with zero extra infrastructure and avoids hosting children's names, ages, and
 photos on a third-party service. The trade-off: records don't sync across devices or browsers,
 each one has its own local copy. A real multi-device launch would need a real backend with user

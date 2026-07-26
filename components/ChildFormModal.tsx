@@ -18,7 +18,7 @@ const GENDERS: Gender[] = ["girl", "boy", "not specified"];
 type ChildFormModalProps = {
   child?: Child;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (child: Child) => void;
 };
 
 export default function ChildFormModal({ child, onClose, onSaved }: ChildFormModalProps) {
@@ -93,7 +93,7 @@ export default function ChildFormModal({ child, onClose, onSaved }: ChildFormMod
     submitLock.current = true;
     const now = new Date().toISOString();
     try {
-      await putChild({
+      const savedChild = await putChild({
         id: child?.id ?? crypto.randomUUID(),
         fullName: parsed.data.fullName,
         age: parsed.data.age,
@@ -107,7 +107,7 @@ export default function ChildFormModal({ child, onClose, onSaved }: ChildFormMod
         updatedAt: now,
       });
       notify("success", child ? "Record updated." : "Child added to your records.");
-      onSaved();
+      onSaved(savedChild);
     } catch {
       notify("error", "That didn't save. Try again.");
       submitLock.current = false;
