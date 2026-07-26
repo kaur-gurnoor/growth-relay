@@ -59,11 +59,20 @@ export default function ChildDetailPanel({
 
   const photos = [
     ...(child.photoDataUrl ? [{ id: "profile", url: child.photoDataUrl, label: "Profile photo" }] : []),
-    ...orderedScans.filter((scan) => scan.photoDataUrl).map((scan) => ({
-      id: scan.id,
-      url: scan.photoDataUrl as string,
-      label: `Scan, ${DATE_FORMAT.format(new Date(scan.capturedAt))}`,
-    })),
+    ...orderedScans.flatMap((scan) => {
+      const scanDate = DATE_FORMAT.format(new Date(scan.capturedAt));
+      const entries: { id: string; url: string; label: string }[] = [];
+      if (scan.photoDataUrl) {
+        entries.push({ id: `${scan.id}-front`, url: scan.photoDataUrl, label: `Front, ${scanDate}` });
+      }
+      if (scan.sidePhotoDataUrl) {
+        entries.push({ id: `${scan.id}-side`, url: scan.sidePhotoDataUrl, label: `Side, ${scanDate}` });
+      }
+      if (scan.backPhotoDataUrl) {
+        entries.push({ id: `${scan.id}-back`, url: scan.backPhotoDataUrl, label: `Back, ${scanDate}` });
+      }
+      return entries;
+    }),
   ];
 
   return (
@@ -184,7 +193,10 @@ export default function ChildDetailPanel({
                   )}
                   <div className="text-sm">
                     <p className="font-mono text-ink">{scan.heightCm} cm · {DATE_FORMAT.format(new Date(scan.capturedAt))}</p>
-                    <p className="text-xs text-graphite">{scan.notes ?? "No size mismatch flagged"}</p>
+                    <p className="text-xs text-graphite">
+                      {scan.source ? `Via ${scan.source === "upload" ? "upload" : "camera"}` : "No size mismatch flagged"}
+                      {scan.notes ? ` · ${scan.notes}` : ""}
+                    </p>
                   </div>
                 </li>
               ))}

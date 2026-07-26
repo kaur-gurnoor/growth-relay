@@ -17,6 +17,8 @@ export type ShoeSize =
   | "11C" | "12C" | "13C"
   | "1Y" | "2Y" | "3Y" | "4Y" | "5Y" | "6Y";
 
+export type ScanSource = "camera" | "upload";
+
 export type Scan = {
   id: string;
   childId: string;
@@ -29,6 +31,9 @@ export type Scan = {
   estimatedShoeSize?: ShoeSize;
   confidence?: number;
   photoDataUrl?: string;
+  sidePhotoDataUrl?: string;
+  backPhotoDataUrl?: string;
+  source?: ScanSource;
   notes?: string;
 };
 

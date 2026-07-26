@@ -5,6 +5,7 @@ import { sortScansByDate } from "./growth";
 export type ScanPhotos = {
   front: string;
   side: string;
+  back?: string;
 };
 
 export type RawMeasurement = {
@@ -27,14 +28,15 @@ async function getMockMeasurements(
 
   const ordered = sortScansByDate(history);
   const previous = ordered[ordered.length - 1];
+  const precision = photos.back ? 0.6 : 1;
 
   const heightCm = previous
-    ? jitter(previous.heightCm + 1.1, 0.4)
-    : jitter(104, 3);
+    ? jitter(previous.heightCm + 1.1, 0.4 * precision)
+    : jitter(104, 3 * precision);
 
-  const chestCm = heightCm * 0.29 + jitter(0, 0.6);
-  const waistCm = heightCm * 0.27 + jitter(0, 0.6);
-  const inseamCm = heightCm * 0.44 + jitter(0, 0.7);
+  const chestCm = heightCm * 0.29 + jitter(0, 0.6 * precision);
+  const waistCm = heightCm * 0.27 + jitter(0, 0.6 * precision);
+  const inseamCm = heightCm * 0.44 + jitter(0, 0.7 * precision);
 
   return {
     heightCm: Math.round(heightCm * 10) / 10,
@@ -55,7 +57,7 @@ export async function getLiveMeasurements(
       "Content-Type": "application/json",
       Authorization: `Bearer ${process.env.SNAPMEASURE_API_KEY}`,
     },
-    body: JSON.stringify({ front_image: photos.front, side_image: photos.side }),
+    body: JSON.stringify({ front_image: photos.front, side_image: photos.side, back_image: photos.back }),
   });
 
   if (!response.ok) {

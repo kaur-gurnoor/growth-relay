@@ -14,23 +14,34 @@ import {
   ShieldAlert,
   ShieldCheck,
   History,
+  Camera,
+  ImageIcon,
+  SkipForward,
 } from "lucide-react";
 import CameraCapture from "@/components/CameraCapture";
 import ChildFormModal from "@/components/ChildFormModal";
+import PhotoUploadCard from "@/components/PhotoUploadCard";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
 import { useToast } from "@/components/ToastProvider";
 import { deleteScan, getAllChildren, getScansForChild, putChild, putScan } from "@/lib/db";
-import { RawMeasurement } from "@/lib/snapmeasure";
+import { RawMeasurement, ScanPhotos } from "@/lib/snapmeasure";
 import { estimateSizeFromPhoto } from "@/lib/sizeEstimate";
 import { estimateShoeSizeForHeight } from "@/lib/sizes";
 import { sortScansByDate } from "@/lib/growth";
-import { Child, Scan, SizeEstimate } from "@/lib/types";
+import { Child, Scan, ScanSource, SizeEstimate } from "@/lib/types";
 
-type ScanStep = "idle" | "front" | "side" | "analyzing" | "result" | "error";
+type ScanMode = ScanSource;
+type ScanStage = "setup" | "camera-front" | "camera-side" | "camera-back" | "analyzing" | "result" | "error";
 
-const STEP_ORDER: ScanStep[] = ["front", "side", "analyzing", "result"];
+type PhotoBundle = {
+  front: string | null;
+  side: string | null;
+  back: string | null;
+};
+
+const EMPTY_PHOTOS: PhotoBundle = { front: null, side: null, back: null };
 const DATE_FORMAT = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
 
 export default function ScanPage() {
@@ -51,8 +62,9 @@ function ScanPageContent() {
   const [childFormMode, setChildFormMode] = useState<"new" | "edit" | null>(null);
 
   const [scans, setScans] = useState<Scan[]>([]);
-  const [scanStep, setScanStep] = useState<ScanStep>("idle");
-  const [frontPhoto, setFrontPhoto] = useState<string | null>(null);
+  const [scanMode, setScanMode] = useState<ScanMode>("camera");
+  const [scanStage, setScanStage] = useState<ScanStage>("setup");
+  const [photos, setPhotos] = useState<PhotoBundle>(EMPTY_PHOTOS);
   const [result, setResult] = useState<RawMeasurement | null>(null);
   const [sizeEstimate, setSizeEstimate] = useState<SizeEstimate | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
@@ -82,13 +94,17 @@ function ScanPageContent() {
     setScans(sortScansByDate(all).reverse());
   }
 
+  function resetScanFlow() {
+    setPhotos(EMPTY_PHOTOS);
+    setResult(null);
+    setSizeEstimate(null);
+    setScanStage("setup");
+  }
+
   useEffect(() => {
     if (activeChildId) {
       refreshScans(activeChildId);
-      setScanStep("idle");
-      setFrontPhoto(null);
-      setResult(null);
-      setSizeEstimate(null);
+      resetScanFlow();
     } else {
       setScans([]);
     }
@@ -107,22 +123,26 @@ function ScanPageContent() {
     refreshChildren().then(() => setActiveChildId(child.id));
   }
 
-  async function runAnalysis(sidePhoto: string) {
+  function switchMode(mode: ScanMode) {
+    if (mode === scanMode) return;
+    setScanMode(mode);
+    resetScanFlow();
+  }
+
+  async function runAnalysis(bundle: { front: string; side: string; back?: string }) {
     if (!activeChild) return;
-    setScanStep("analyzing");
+    setScanStage("analyzing");
     try {
+      const scanPhotos: ScanPhotos = { front: bundle.front, side: bundle.side, back: bundle.back };
       const response = await fetch("/api/scan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          photos: { front: frontPhoto ?? "captured-front", side: sidePhoto },
-          history: scans,
-        }),
+        body: JSON.stringify({ photos: scanPhotos, history: scans }),
       });
       const data = await response.json();
       if (!response.ok) {
         setErrorMessage(data.message ?? "SnapMeasure could not read those photos.");
-        setScanStep("error");
+        setScanStage("error");
         notify("error", "That scan didn't go through.");
         return;
       }
@@ -130,7 +150,8 @@ function ScanPageContent() {
       const measurement = data as RawMeasurement;
       setResult(measurement);
 
-      const estimate = await estimateSizeFromPhoto(frontPhoto ?? sidePhoto, measurement.size);
+      const additionalPhotoCount = 1 + (bundle.back ? 1 : 0);
+      const estimate = await estimateSizeFromPhoto(bundle.front, measurement.size, additionalPhotoCount);
       setSizeEstimate(estimate);
 
       const scanRecord: Scan = {
@@ -144,7 +165,10 @@ function ScanPageContent() {
         size: measurement.size,
         estimatedShoeSize: estimateShoeSizeForHeight(measurement.heightCm),
         confidence: estimate.confidence,
-        photoDataUrl: frontPhoto ?? sidePhoto,
+        photoDataUrl: bundle.front,
+        sidePhotoDataUrl: bundle.side,
+        backPhotoDataUrl: bundle.back,
+        source: scanMode,
         notes: estimate.mismatchWithEntered
           ? `Photo suggested size ${estimate.estimatedSize} instead of the measured ${measurement.size}.`
           : undefined,
@@ -152,11 +176,11 @@ function ScanPageContent() {
       await putScan(scanRecord);
       await refreshScans(activeChild.id);
 
-      setScanStep("result");
+      setScanStage("result");
       notify("success", "Scan saved to the profile.");
     } catch {
       setErrorMessage("The connection to SnapMeasure dropped mid-scan. Check your connection and try again.");
-      setScanStep("error");
+      setScanStage("error");
       notify("error", "Connection dropped during the scan.");
     }
   }
@@ -179,21 +203,15 @@ function ScanPageContent() {
     if (activeChildId) refreshScans(activeChildId);
   }
 
-  function resetScanFlow() {
-    setFrontPhoto(null);
-    setResult(null);
-    setSizeEstimate(null);
-    setScanStep("idle");
-  }
-
-  const stepIndex = STEP_ORDER.indexOf(scanStep === "error" ? "side" : scanStep);
   const lastScan = scans[0];
+  const canAnalyzeUpload = Boolean(photos.front && photos.side);
+  const processingLocked = scanStage === "analyzing" || scanStage === "result";
 
   return (
     <div className="mx-auto max-w-3xl px-5 py-12">
       <h1 className="font-display text-3xl font-semibold text-ink">Scan &amp; Verify</h1>
       <p className="mt-2 text-graphite">
-        Pick a child, scan them, and see the results land on their profile, all on this one page.
+        Pick a child, scan them with the camera or upload photos, and see the results land on their profile.
       </p>
 
       {children === null && <p className="mt-8 text-graphite">Loading…</p>}
@@ -304,34 +322,107 @@ function ScanPageContent() {
           </Card>
 
           <div className="mt-6">
-            {scanStep === "idle" && (
+            {!processingLocked && scanStage !== "error" && (
+              <div
+                role="tablist"
+                aria-label="Scan method"
+                className="mb-5 inline-flex rounded-lg border border-ink/15 bg-white/60 p-1"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={scanMode === "camera"}
+                  onClick={() => switchMode("camera")}
+                  className={`flex items-center gap-1.5 rounded-md px-4 py-2 text-sm font-medium transition-colors duration-200 ${
+                    scanMode === "camera" ? "bg-ink text-chalk" : "text-graphite hover:text-ink"
+                  }`}
+                >
+                  <Camera size={15} aria-hidden="true" />
+                  Scan with camera
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={scanMode === "upload"}
+                  onClick={() => switchMode("upload")}
+                  className={`flex items-center gap-1.5 rounded-md px-4 py-2 text-sm font-medium transition-colors duration-200 ${
+                    scanMode === "upload" ? "bg-ink text-chalk" : "text-graphite hover:text-ink"
+                  }`}
+                >
+                  <ImageIcon size={15} aria-hidden="true" />
+                  Upload photos
+                </button>
+              </div>
+            )}
+
+            {scanMode === "camera" && scanStage === "setup" && (
               <div className="rounded-xl2 border border-ink/15 bg-white/40 p-6 text-center">
                 <p className="text-graphite">
                   Stand {activeChild.fullName} against a plain wall, phone or laptop camera at
-                  chest height, about six feet back. Two photos, front and side, no tape measure.
+                  chest height, about six feet back. Front and side photos, no tape measure.
                 </p>
-                <Button onClick={() => setScanStep("front")} className="mt-5">
+                <Button onClick={() => setScanStage("camera-front")} className="mt-5">
                   <ScanLine size={16} aria-hidden="true" />
                   Start scan
                 </Button>
               </div>
             )}
 
-            {scanStep !== "idle" && (
-              <ol className="mb-6 flex items-center gap-2" aria-label="Scan progress">
-                {STEP_ORDER.map((label, index) => (
-                  <li key={label} className="flex-1">
-                    <div
-                      className={`h-1.5 rounded-full transition-colors duration-300 ${
-                        index <= stepIndex - 1 ? "bg-pine" : "bg-ink/10"
-                      }`}
-                    />
-                  </li>
-                ))}
-              </ol>
+            {scanMode === "upload" && scanStage === "setup" && (
+              <div>
+                <p className="text-graphite">
+                  Upload up to three photos of {activeChild.fullName}: front and side are required,
+                  a back photo is optional but improves accuracy.
+                </p>
+                <div className="mt-4 grid gap-4 sm:grid-cols-3">
+                  <PhotoUploadCard
+                    pose="front"
+                    label="Front view"
+                    required
+                    guidance="Standing upright, full body, arms relaxed, plain background preferred."
+                    value={photos.front ?? undefined}
+                    onChange={(dataUrl) => setPhotos((current) => ({ ...current, front: dataUrl }))}
+                  />
+                  <PhotoUploadCard
+                    pose="side"
+                    label="Side view"
+                    required
+                    guidance="Turn 90 degrees, full body, camera at waist or chest height."
+                    value={photos.side ?? undefined}
+                    onChange={(dataUrl) => setPhotos((current) => ({ ...current, side: dataUrl }))}
+                  />
+                  <PhotoUploadCard
+                    pose="back"
+                    label="Back view"
+                    required={false}
+                    guidance="Optional. Improves the accuracy of the estimate."
+                    value={photos.back ?? undefined}
+                    onChange={(dataUrl) => setPhotos((current) => ({ ...current, back: dataUrl }))}
+                  />
+                </div>
+                <div className="mt-5 flex flex-wrap items-center gap-3">
+                  <p className="font-mono text-xs text-graphite">
+                    {[photos.front, photos.side, photos.back].filter(Boolean).length} of 3 photos added
+                  </p>
+                  <Button
+                    onClick={() => {
+                      if (photos.front && photos.side) {
+                        runAnalysis({ front: photos.front, side: photos.side, back: photos.back ?? undefined });
+                      }
+                    }}
+                    disabled={!canAnalyzeUpload}
+                  >
+                    <ScanLine size={16} aria-hidden="true" />
+                    Analyze photos
+                  </Button>
+                  {!canAnalyzeUpload && (
+                    <span className="text-xs text-graphite">Add the front and side photos to continue.</span>
+                  )}
+                </div>
+              </div>
             )}
 
-            {scanStep === "front" && (
+            {scanMode === "camera" && scanStage === "camera-front" && (
               <div>
                 <h2 className="font-display text-lg font-semibold text-ink">Facing the camera</h2>
                 <p className="mt-1 text-graphite">Arms relaxed at the sides, feet together, looking straight ahead.</p>
@@ -339,51 +430,104 @@ function ScanPageContent() {
                   <CameraCapture
                     instructions={`Center ${activeChild.fullName} in the frame, then capture.`}
                     onConfirm={(dataUrl) => {
-                      setFrontPhoto(dataUrl);
-                      setScanStep("side");
+                      setPhotos((current) => ({ ...current, front: dataUrl }));
+                      setScanStage("camera-side");
                     }}
-                    onCancel={() => setScanStep("idle")}
+                    onCancel={() => setScanStage("setup")}
                   />
                 </div>
               </div>
             )}
 
-            {scanStep === "side" && (
+            {scanMode === "camera" && scanStage === "camera-side" && (
               <div>
                 <h2 className="font-display text-lg font-semibold text-ink">From the side</h2>
                 <p className="mt-1 text-graphite">Turn 90 degrees, same spot, same distance from the wall.</p>
                 <div className="mt-4">
                   <CameraCapture
                     instructions={`Center ${activeChild.fullName} in the frame, then capture.`}
-                    onConfirm={runAnalysis}
-                    onCancel={() => setScanStep("front")}
+                    onConfirm={(dataUrl) => {
+                      setPhotos((current) => ({ ...current, side: dataUrl }));
+                      setScanStage("camera-back");
+                    }}
+                    onCancel={() => setScanStage("camera-front")}
                   />
                 </div>
               </div>
             )}
 
-            {scanStep === "analyzing" && (
+            {scanMode === "camera" && scanStage === "camera-back" && (
+              <div>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="font-display text-lg font-semibold text-ink">From the back (optional)</h2>
+                    <p className="mt-1 text-graphite">Adds a bit more accuracy to the estimate. You can skip this.</p>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      if (photos.front && photos.side) {
+                        runAnalysis({ front: photos.front, side: photos.side });
+                      }
+                    }}
+                  >
+                    <SkipForward size={14} aria-hidden="true" />
+                    Skip
+                  </Button>
+                </div>
+                <div className="mt-4">
+                  <CameraCapture
+                    instructions={`Center ${activeChild.fullName} in the frame, then capture.`}
+                    onConfirm={(dataUrl) => {
+                      if (photos.front && photos.side) {
+                        runAnalysis({ front: photos.front, side: photos.side, back: dataUrl });
+                      }
+                    }}
+                    onCancel={() => setScanStage("camera-side")}
+                  />
+                </div>
+              </div>
+            )}
+
+            {scanStage === "analyzing" && (
               <div className="flex flex-col items-center gap-3 rounded-xl2 border border-ink/15 bg-white/40 p-10 text-center">
                 <Loader2 className="animate-spin text-pine" size={28} aria-hidden="true" />
                 <p className="font-mono text-sm text-graphite">Reading the photos against SnapMeasure&apos;s model…</p>
               </div>
             )}
 
-            {scanStep === "error" && (
+            {scanStage === "error" && (
               <div className="rounded-xl2 border border-berry/30 bg-berry/5 p-6">
                 <p className="leading-relaxed text-ink">{errorMessage}</p>
-                <Button onClick={() => setScanStep("front")} variant="secondary" className="mt-6">
-                  Retake photos
+                <Button
+                  onClick={() => setScanStage(scanMode === "camera" ? "camera-front" : "setup")}
+                  variant="secondary"
+                  className="mt-6"
+                >
+                  Try again
                 </Button>
               </div>
             )}
 
-            {scanStep === "result" && result && (
+            {scanStage === "result" && result && (
               <div className="rounded-xl2 border border-pine/25 bg-pine/5 p-6">
                 <div className="flex items-center gap-2 font-mono text-sm text-graphite">
                   <CheckCircle2 size={16} className="text-pine" aria-hidden="true" />
                   Scan saved to {activeChild.fullName}&apos;s profile
                 </div>
+
+                <div className="mt-4 flex gap-3">
+                  {[photos.front, photos.side, photos.back].filter(Boolean).map((src, index) => (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      key={index}
+                      src={src as string}
+                      alt=""
+                      className="h-16 w-16 rounded-md object-cover"
+                    />
+                  ))}
+                </div>
+
                 <dl className="mt-4 grid grid-cols-2 gap-4 font-mono text-ink sm:grid-cols-4">
                   <div>
                     <dt className="text-xs text-graphite">Height</dt>
@@ -422,12 +566,12 @@ function ScanPageContent() {
                     <div>
                       <p className="font-medium">
                         {sizeEstimate.mismatchWithEntered
-                          ? `The photo leans toward size ${sizeEstimate.estimatedSize} instead of ${result.size}.`
-                          : `The photo confirms size ${result.size}.`}
+                          ? `The photos lean toward size ${sizeEstimate.estimatedSize} instead of ${result.size}.`
+                          : `The photos confirm size ${result.size}.`}
                       </p>
                       <p className="mt-0.5 text-xs opacity-80">
                         {Math.round(sizeEstimate.confidence * 100)}% confidence. This is an
-                        automated estimate, not a substitute for measuring.
+                        AI-generated estimate, not a substitute for measuring.
                       </p>
                     </div>
                   </div>
@@ -443,15 +587,7 @@ function ScanPageContent() {
                 )}
 
                 <div className="mt-6 flex flex-wrap gap-3">
-                  <Button
-                    variant="secondary"
-                    onClick={() => {
-                      setFrontPhoto(null);
-                      setResult(null);
-                      setSizeEstimate(null);
-                      setScanStep("front");
-                    }}
-                  >
+                  <Button variant="secondary" onClick={resetScanFlow}>
                     Scan again
                   </Button>
                   <Button variant="ghost" onClick={resetScanFlow}>
@@ -498,6 +634,7 @@ function ScanPageContent() {
                         <p className="text-xs text-graphite">
                           Clothing {scan.size}
                           {scan.estimatedShoeSize ? ` · Shoe ${scan.estimatedShoeSize}` : ""}
+                          {scan.source ? ` · via ${scan.source === "upload" ? "upload" : "camera"}` : ""}
                           {scan.notes ? ` · ${scan.notes}` : ""}
                         </p>
                       </div>

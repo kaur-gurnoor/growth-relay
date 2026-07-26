@@ -11,19 +11,22 @@ function neighborSize(size: ClothingSize, offset: number): ClothingSize {
 
 async function getMockSizeEstimate(
   photoDataUrl: string,
-  enteredSize: ClothingSize
+  enteredSize: ClothingSize,
+  additionalPhotoCount: number
 ): Promise<SizeEstimate> {
   await new Promise((resolve) => setTimeout(resolve, 1100));
 
+  const mismatchChance = Math.max(0.05, 0.15 - additionalPhotoCount * 0.04);
   const roll = Math.random();
   let estimatedSize: ClothingSize = enteredSize;
-  if (roll < 0.15) {
+  if (roll < mismatchChance) {
     estimatedSize = neighborSize(enteredSize, -1);
-  } else if (roll > 0.85) {
+  } else if (roll > 1 - mismatchChance) {
     estimatedSize = neighborSize(enteredSize, 1);
   }
 
-  const confidence = Math.round((0.7 + Math.random() * 0.25) * 100) / 100;
+  const confidenceBoost = Math.min(additionalPhotoCount * 0.05, 0.1);
+  const confidence = Math.min(0.99, Math.round((0.7 + Math.random() * 0.25 + confidenceBoost) * 100) / 100);
 
   return {
     estimatedSize,
@@ -61,7 +64,8 @@ export async function getLiveSizeEstimate(
 
 export async function estimateSizeFromPhoto(
   photoDataUrl: string,
-  enteredSize: ClothingSize
+  enteredSize: ClothingSize,
+  additionalPhotoCount = 0
 ): Promise<SizeEstimate> {
-  return getMockSizeEstimate(photoDataUrl, enteredSize);
+  return getMockSizeEstimate(photoDataUrl, enteredSize, additionalPhotoCount);
 }

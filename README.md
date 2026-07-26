@@ -11,16 +11,21 @@ need that exact size right now, with an automated photo-based size check along t
 
 ## Features
 
-Home, Dashboard, Child Records, Donation Requests, Scan & Verify, About, and Contact are all
-reachable from the main navigation.
+Home, Dashboard, Donation Requests, Scan & Verify, About, and Contact are all reachable from the
+main navigation. Child records live inside the Dashboard rather than on a separate page.
 
 **Scan & Verify** is a single unified workspace: pick an existing child from a searchable list or
 add a new one inline without leaving the page, see their current sizes and last scan date, then
-capture two photos through the browser's real camera (front and back cameras both supported, with
-a file upload fallback if camera access is denied or unavailable). SnapMeasure returns the
-measurements, a mock computer-vision check cross-references the photo against the size on file,
-and the scan saves straight to that child's profile, with the full scan history, thumbnails
-included, visible on the same page.
+choose between two equally supported scan methods. Camera mode walks through front, side, and an
+optional back photo using the browser's real camera (front and back device cameras both supported,
+with a file upload fallback if camera access is denied or unavailable). Upload mode accepts JPG,
+PNG, WEBP, or HEIC files (up to three: front and side required, back optional) with drag-and-drop,
+silhouette guide illustrations for each angle, per-photo replace and remove controls, and inline
+validation for file type, resolution, lighting, and photo composition before anything is submitted.
+Both modes feed the same pipeline: SnapMeasure returns the measurements, a mock computer-vision
+check cross-references the photos against the size on file, and the scan saves straight to that
+child's profile, with the full scan history, thumbnails, and capture method (camera or upload)
+visible on the same page.
 
 **Child records** support adding, editing, deleting, searching by name, and filtering by age, with
 a full name, age, optional gender, clothing size, shoe size, date added, notes, and an optional
@@ -71,6 +76,8 @@ SNAPMEASURE_API_KEY=your_snap2wear_api_key_here
 SNAPMEASURE_API_URL=https://api.snap2wear.dev/v1/measurements
 SIZE_VISION_API_KEY=your_size_vision_api_key_here
 SIZE_VISION_API_URL=https://your-cv-provider.example.com/v1/estimate-size
+PHOTO_QUALITY_API_KEY=your_photo_quality_api_key_here
+PHOTO_QUALITY_API_URL=https://your-photo-quality-provider.example.com/v1/check
 NEXT_PUBLIC_SITE_URL=https://your-deployment.vercel.app
 ```
 
@@ -93,17 +100,31 @@ why the mock function exists in the first place.
 by default, and `getLiveSizeEstimate` calls out to a real vision API using
 `SIZE_VISION_API_KEY`/`SIZE_VISION_API_URL`. `estimateSizeFromPhoto` is the single function the
 rest of the app calls, wired to the mock today. Point it at `getLiveSizeEstimate` once a real
-computer-vision provider is chosen.
+computer-vision provider is chosen. Uploaded scans that include a back photo pass a higher
+`additionalPhotoCount` into this function, which nudges the mock confidence score up slightly to
+reflect the extra angle, the same adjustment a real model would be expected to make.
+
+## Swapping in a real photo quality check
+
+Uploaded photos run through `lib/image.ts`'s `validateScanPhoto`, which chains a file-type and
+size check, a decode and compression step, a minimum-dimension check, a real pixel-sampling
+lighting check (rejects photos that are too dark or blown out), and a photo composition check
+(blur, framing, pose) that's currently mocked with `getMockPhotoComposition`. `getLivePhotoComposition`
+is ready to swap in once a real pose/blur-detection provider is wired up via
+`PHOTO_QUALITY_API_KEY`/`PHOTO_QUALITY_API_URL`, following the same mock-then-live pattern used for
+SnapMeasure and the size-vision API.
 
 ## Security and validation notes
 
-Uploaded photos are checked for file type (JPEG, PNG, WEBP only), size (5MB max), and minimum
-dimensions before they're compressed and stored. Every form is validated with Zod, both for
-required fields and for length limits, and user-entered text is stripped of HTML before it's
-sanitized further by React's own escaping. Submit buttons lock during a request to prevent
-duplicate submissions from a double click or slow network. There's no login system in this build,
-so there's no per-user access boundary, all data in a given browser is visible to whoever is using
-that browser.
+Uploaded photos are checked for file type (JPEG, PNG, WEBP, HEIC), size (5MB max), and minimum
+dimensions before they're compressed and stored. Scan uploads additionally run a lighting check
+and a photo composition check before they're accepted, with a clear error and a "try another
+photo" option on failure rather than a silent pass-through. Every form is validated with Zod, both
+for required fields and for length limits, and user-entered text is stripped of HTML before it's
+sanitized further by React's own escaping. Submit and analyze buttons lock during a request to
+prevent duplicate submissions from a double click or slow network. There's no login system in this
+build, so there's no per-user access boundary, all data in a given browser is visible to whoever is
+using that browser.
 
 ## Deploying
 
@@ -116,10 +137,12 @@ setting the environment variables above in the Vercel project settings.
 
 ## Project structure
 
-`app/` holds the routes: the landing page, dashboard, child records, donation requests, scan and
-verify, about, contact, plus a custom 404 and loading states for every route. `components/` holds
-shared UI (buttons, cards, badges, the toast notification system, the camera capture component,
-the doorframe ruler, form modals). `components/ui/` holds the smaller design-system primitives.
-`lib/` holds the SnapMeasure integration, the size-estimation integration, the IndexedDB data
-layer, Zod validation schemas, image compression and quality checks, the clothing-size lookup
-table, growth-rate and outgrow-prediction math, and the mock donation-matching dataset.
+`app/` holds the routes: the landing page, dashboard (which now also covers child records),
+donation requests, scan and verify, about, contact, plus a custom 404 and loading states for every
+route. `components/` holds shared UI (buttons, cards, badges, the toast notification system, the
+camera capture component, the photo upload card and silhouette guide used by upload-mode scans,
+the doorframe ruler, form modals, the child detail panel). `components/ui/` holds the smaller
+design-system primitives. `lib/` holds the SnapMeasure integration, the size-estimation
+integration, the IndexedDB data layer, Zod validation schemas, image compression and quality
+checks (file type, dimensions, lighting, and photo composition), the clothing-size lookup table,
+growth-rate and outgrow-prediction math, and the mock donation-matching dataset.
