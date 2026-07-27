@@ -2,18 +2,11 @@
 
 Built for the Measureme Up hackathon, hosted by snap2measure.
 
-A parent takes two quick photos, the SnapMeasure API (from the Snap2Wear developer portal)
-returns height, chest, waist, inseam, and an estimated clothing size. Growth Relay tracks that
-data over time on a doorframe-style growth ruler, predicts roughly when the current size will be
-outgrown, manages structured records for every child a family is tracking, and runs a full
-donation lifecycle, request, automatic matching against donor-listed items, family review and
-acceptance, method-specific delivery details, and confirmed receipt, so outgrown clothes reach the
-next kid who needs that exact size, with an automated photo-based size check along the way.
+A parent takes two quick photos, the SnapMeasure API (from the Snap2Wear developer portal) returns height, chest, waist, inseam, and an estimated clothing size. Growth Relay tracks that data over time on a doorframe-style growth ruler, predicts roughly when the current size will be outgrown, and matches against donation wanted items so outgrown clothes reach the next kid who needs that exact size.
 
 ## Features
 
-Home, Dashboard, Donations, Scan & Verify, About, and Contact are all reachable from the main
-navigation. Child records live inside the Dashboard rather than on a separate page.
+Home, Dashboard, Donations, Scan & Verify, About, and Contact are all reachable from the main navigation. Child records live inside the Dashboard rather than on a separate page.
 
 **Scan & Verify** is a single unified workspace: pick an existing child from a searchable list or
 add a new one inline without leaving the page, see their current sizes and last scan date, then
